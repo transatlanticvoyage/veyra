@@ -2137,7 +2137,7 @@ class Veyra {
         </style>
         <script>
         (function(){
-            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
             var NONCE = <?php echo wp_json_encode($nonce); ?>;
             // [data-post] deliberately narrows this to the per-row flag switches.
             // The auto-calibrate switch shares the .veyra-flag-toggle look but carries
@@ -3283,7 +3283,7 @@ class Veyra {
         </style>
         <script>
         (function(){
-            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
             var NONCE = <?php echo wp_json_encode($nonce); ?>;
             var LAST_RUN = <?php echo wp_json_encode($this->veyra_lsyn_last_refresh_label()); ?>;
             var TOGGLE_COLUMNS = <?php echo wp_json_encode($this->veyra_lsyn_toggleable_columns()); ?>;
@@ -3809,7 +3809,7 @@ class Veyra {
         </style>
         <script>
         (function(){
-            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
             var NONCE = <?php echo wp_json_encode($nonce); ?>;
             var MODES = <?php echo wp_json_encode($modes); ?>;
             var CUSTOM = <?php echo wp_json_encode($custom); ?>;
@@ -4398,7 +4398,7 @@ class Veyra {
         </style>
         <script>
         (function(){
-            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
             var NONCE = <?php echo wp_json_encode($nonce); ?>;
             var LAST = <?php echo wp_json_encode($last_label); ?>;
 
@@ -4542,7 +4542,7 @@ class Veyra {
         <style id="veyra-colpage-css"></style>
         <script>
         (function(){
-            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
             var NONCE = <?php echo wp_json_encode($nonce); ?>;
             var S = <?php echo wp_json_encode($state); ?>;
             // Counted from the DOM: the posts list table never fills ->items (it
@@ -4810,7 +4810,7 @@ class Veyra {
         </style>
         <script>
         (function(){
-            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+            var AJAX_URL = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
             var NONCE = <?php echo wp_json_encode($nonce); ?>;
             var CAN_EDIT = <?php echo $can_edit ? 'true' : 'false'; ?>;
             var perPage = <?php echo (int) $per_page; ?>;
@@ -5432,7 +5432,7 @@ class Veyra {
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
         if (!$screen || $screen->base !== 'post') { return; }
         $cfg = array(
-            'url'    => esc_url_raw(rest_url('veyra/v1/sm-editor-save')),
+            'url'    => wp_make_link_relative(rest_url('veyra/v1/sm-editor-save')),
             'nonce'  => wp_create_nonce('wp_rest'),
             'postId' => isset($_GET['post']) ? intval($_GET['post']) : (int) get_the_ID(),
         );

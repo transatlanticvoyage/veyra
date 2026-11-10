@@ -338,7 +338,7 @@ function veyra_alt_render_page() {
 
         <script>
         (function () {
-            var ajaxUrl = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+            var ajaxUrl = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
             var nonce   = <?php echo wp_json_encode(wp_create_nonce('veyra_alt')); ?>;
             var LABELS  = { authority: 'authority', money_site: 'money site', internal: 'internal', other: 'other' };
             var rows = [], filterKind = 'authority', editBase = '';

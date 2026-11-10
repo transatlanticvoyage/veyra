@@ -731,7 +731,7 @@ function veyra_plugin_manager_list_button() {
     // DOMContentLoaded right after "Add New Post"), so this lands directly
     // beside the native button instead of being pushed to the end of the row.
     window.addEventListener('load', function () {
-        var ajax  = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+        var ajax  = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
         var nonce = <?php echo wp_json_encode(wp_create_nonce('veyra_plugin_update')); ?>;
         var mgr   = <?php echo wp_json_encode(admin_url('admin.php?page=veyra_plugin_manager')); ?>;
 

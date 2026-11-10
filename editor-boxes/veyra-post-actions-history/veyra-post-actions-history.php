@@ -647,7 +647,7 @@ function veyra_pah_render_meta_box($post) {
         box.dataset.veyraPahBound = '1';
 
         var nonce  = <?php echo wp_json_encode(wp_create_nonce('veyra_pah_ops')); ?>;
-        var ajax   = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+        var ajax   = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
         var postId = box.getAttribute('data-post-id');
         var btn    = document.getElementById('veyra-pah-refresh');
         var wrap   = document.getElementById('veyra-pah-list-wrap');

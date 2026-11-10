@@ -1083,7 +1083,7 @@ function veyra_post_importer_render_page() {
         var status  = document.getElementById('veyra-media-scheme-status');
         var box     = document.getElementById('veyra-media-scheme-box');
         if (!ta) return;
-        var ajaxUrl = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+        var ajaxUrl = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
         var nonce   = <?php echo wp_json_encode($scheme_nonce); ?>;
 
         function setStatus(text, color) { status.textContent = text; status.style.color = color || '#666'; }

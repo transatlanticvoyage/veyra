@@ -607,7 +607,7 @@ function veyra_pda_render_meta_box($post) {
         box.dataset.veyraPdaBound = '1';
 
         var nonce  = <?php echo wp_json_encode(wp_create_nonce('veyra_pda_ops')); ?>;
-        var ajax   = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+        var ajax   = <?php echo wp_json_encode(admin_url('admin-ajax.php', 'relative')); ?>;
         var postId = box.getAttribute('data-post-id');
         var wrap   = document.getElementById('veyra-pda-list-wrap');
         var msg    = document.getElementById('veyra-pda-msg');
