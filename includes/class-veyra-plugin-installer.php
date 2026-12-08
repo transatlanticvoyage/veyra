@@ -62,14 +62,21 @@ class Veyra_Plugin_Installer {
     }
 
     /**
-     * Extract the downloaded zip and move it over the live plugin folder.
+     * Extract the downloaded zip and swap it in for the live plugin folder.
+     *
+     * Works on hardened shared hosts (Imunify / CloudLinux) that refuse PHP
+     * writes under wp-content/uploads and break raw ZipArchive::extractTo():
+     *   - temp files live in wp-content/upgrade/ (where WordPress core's own
+     *     updater works), falling back to uploads/ only if that is not writable;
+     *   - extraction goes through WordPress's unzip_file() (ZipArchive, then
+     *     the bundled PclZip), with a raw ZipArchive attempt as last resort.
+     * The live folder is only renamed aside, never deleted first: if moving
+     * the new copy in fails, the old one is put back.
      */
     private function extract_and_install($zip_data, $repo_name, $branch, $dest_dir_name) {
-        $upload_dir = wp_upload_dir();
-        $temp_dir   = $upload_dir['basedir'] . '/veyra-temp';
-
-        if (!wp_mkdir_p($temp_dir)) {
-            return array('error' => 'Cannot create temporary directory');
+        $temp_dir = $this->make_temp_dir();
+        if (!$temp_dir) {
+            return array('error' => 'Cannot create temporary directory (wp-content/upgrade and uploads both not writable)');
         }
 
         $zip_file = $temp_dir . '/' . $repo_name . '-' . $branch . '.zip';
@@ -99,22 +106,44 @@ class Veyra_Plugin_Installer {
         }
 
         $plugin_dest = WP_PLUGIN_DIR . '/' . $dest_dir_name;
+        $backup      = '';
 
         if (is_dir($plugin_dest)) {
-            $this->remove_directory($plugin_dest);
+            $backup = $temp_dir . '/old-' . $dest_dir_name;
+            if (!@rename($plugin_dest, $backup)) {
+                // Some hosts refuse cross-directory renames; park it beside the live folder instead.
+                $backup = $plugin_dest . '-veyra-old-' . time();
+                if (!@rename($plugin_dest, $backup)) {
+                    $this->cleanup_temp_files($temp_dir);
+                    return array('error' => 'Cannot move the current plugin folder aside; nothing was changed');
+                }
+            }
         }
 
-        if (!rename($plugin_source, $plugin_dest)) {
+        if (!@rename($plugin_source, $plugin_dest) && !$this->copy_directory($plugin_source, $plugin_dest)) {
+            if ($backup !== '') {
+                if (is_dir($plugin_dest)) {
+                    $this->remove_directory($plugin_dest);
+                }
+                @rename($backup, $plugin_dest);
+            }
             $this->cleanup_temp_files($temp_dir);
-            return array('error' => 'Cannot move plugin into the plugins directory');
+            return array('error' => 'Cannot move plugin into the plugins directory; the previous version was restored');
         }
 
         $main_plugin_file = $this->find_main_plugin_file($plugin_dest);
         if (!$main_plugin_file) {
+            if ($backup !== '' && is_dir($backup)) {
+                $this->remove_directory($plugin_dest);
+                @rename($backup, $plugin_dest);
+            }
             $this->cleanup_temp_files($temp_dir);
-            return array('error' => 'Cannot find main plugin file after install');
+            return array('error' => 'Cannot find main plugin file after install; the previous version was restored');
         }
 
+        if ($backup !== '' && is_dir($backup)) {
+            $this->remove_directory($backup);
+        }
         $this->cleanup_temp_files($temp_dir);
 
         return array(
@@ -123,30 +152,88 @@ class Veyra_Plugin_Installer {
         );
     }
 
+    /** Fresh temp dir: wp-content/upgrade/ first (what WP core uses), uploads/ as fallback. */
+    private function make_temp_dir() {
+        $name  = 'veyra-update-' . wp_generate_password(8, false, false);
+        $bases = array(WP_CONTENT_DIR . '/upgrade');
+        $up    = wp_upload_dir();
+        if (!empty($up['basedir'])) {
+            $bases[] = $up['basedir'];
+        }
+        foreach ($bases as $base) {
+            if (wp_mkdir_p($base . '/' . $name) && is_writable($base . '/' . $name)) {
+                return $base . '/' . $name;
+            }
+        }
+        return '';
+    }
+
     private function extract_zip($zip_file, $extract_to) {
-        if (!class_exists('ZipArchive')) {
-            return array('error' => 'ZipArchive class not available');
-        }
-
-        $zip = new ZipArchive();
-        $result = $zip->open($zip_file);
-        if ($result !== true) {
-            return array('error' => 'Cannot open ZIP file: ' . $result);
-        }
-
         if (!wp_mkdir_p($extract_to)) {
-            $zip->close();
             return array('error' => 'Cannot create extraction directory');
         }
 
-        $extracted = $zip->extractTo($extract_to);
-        $zip->close();
+        $errors = array();
 
-        if (!$extracted) {
-            return array('error' => 'Cannot extract ZIP file');
+        // 1. WordPress's own unzip (ZipArchive, then bundled PclZip).
+        if (!function_exists('unzip_file') || !function_exists('WP_Filesystem')) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+        }
+        if (WP_Filesystem(false, false, true)) {
+            $res = unzip_file($zip_file, $extract_to);
+            if ($res === true) {
+                return array('success' => true);
+            }
+            $errors[] = 'unzip_file: ' . (is_wp_error($res) ? $res->get_error_message() : 'failed');
+        } else {
+            $errors[] = 'WP_Filesystem: direct file access not available';
         }
 
-        return array('success' => true);
+        // 2. Raw ZipArchive as a last resort.
+        if (class_exists('ZipArchive')) {
+            $zip = new ZipArchive();
+            $open = $zip->open($zip_file);
+            if ($open === true) {
+                $ok = $zip->extractTo($extract_to);
+                $zip->close();
+                if ($ok) {
+                    return array('success' => true);
+                }
+                $errors[] = 'ZipArchive: extractTo failed';
+            } else {
+                $errors[] = 'ZipArchive: cannot open (' . $open . ')';
+            }
+        } else {
+            $errors[] = 'ZipArchive class not available';
+        }
+
+        return array('error' => 'Cannot extract ZIP file (' . implode('; ', $errors) . ')');
+    }
+
+    /** Recursive copy, used when rename() across directories is refused. */
+    private function copy_directory($src, $dst) {
+        if (!wp_mkdir_p($dst)) {
+            return false;
+        }
+        $items = scandir($src);
+        if ($items === false) {
+            return false;
+        }
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $from = $src . '/' . $item;
+            $to   = $dst . '/' . $item;
+            if (is_dir($from)) {
+                if (!$this->copy_directory($from, $to)) {
+                    return false;
+                }
+            } elseif (!@copy($from, $to)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private function find_plugin_directory($extract_dir, $repo_name, $branch) {
