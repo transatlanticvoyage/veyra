@@ -27,7 +27,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('RATTLESNAKE_VERSION', '0.1.0');
+define('RATTLESNAKE_VERSION', '0.2.0');
 define('RATTLESNAKE_DB_VERSION', '1');
 define('RATTLESNAKE_NAMESPACE', 'rattlesnake/v1');
 define('RATTLESNAKE_OPT_SECRET', 'veyra_rattlesnake_secret');
