@@ -3,7 +3,7 @@
  * Plugin Name: Veyra
  * Plugin URI: https://github.com/transatlanticvoyage/veyra
  * Description: Veyra WordPress plugin.
- * Version: 1.2.2
+ * Version: 1.3.0
  * Author: Veyra Team
  * License: GPL v2 or later
  */
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('VEYRA_PLUGIN_VERSION', '1.2.2');
+define('VEYRA_PLUGIN_VERSION', '1.3.0');
 define('VEYRA_PLUGIN_PATH', plugin_dir_path(__FILE__));
 define('VEYRA_PLUGIN_URL', plugin_dir_url(__FILE__));
 
@@ -5642,6 +5642,9 @@ require_once VEYRA_PLUGIN_PATH . 'admin-screens/veyra-site-title-and-footer-mar/
 require_once VEYRA_PLUGIN_PATH . 'admin-screens/veyra-change-wp-user-and-pass/veyra-change-wp-user-and-pass.php';
 require_once VEYRA_PLUGIN_PATH . 'admin-screens/veyra-drip-actions-jar/veyra-drip-actions-jar.php';
 require_once VEYRA_PLUGIN_PATH . 'admin-screens/post-status-log-jar/post-status-log-jar.php';
+
+// Rattlesnake: remote control from tregnar, own REST namespace rattlesnake/v1 (see rattlesnake/rattlesnake.php)
+require_once VEYRA_PLUGIN_PATH . 'rattlesnake/rattlesnake.php';
 
 // ---------------------------------------------------------------------------
 // Post-editor sidebar boxes — each under /editor-boxes/<folder>/ self-registers
