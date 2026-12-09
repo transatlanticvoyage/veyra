@@ -27,7 +27,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('RATTLESNAKE_VERSION', '0.2.0');
+define('RATTLESNAKE_VERSION', '0.3.0');
 define('RATTLESNAKE_DB_VERSION', '1');
 define('RATTLESNAKE_NAMESPACE', 'rattlesnake/v1');
 define('RATTLESNAKE_OPT_SECRET', 'veyra_rattlesnake_secret');
@@ -56,6 +56,7 @@ function rattlesnake_register_routes() {
         'links/unlink'  => array('Rattlesnake_Links', 'op_unlink'),
         'posts/list'    => array('Rattlesnake_Posts', 'op_list'),
         'posts/get'     => array('Rattlesnake_Posts', 'op_get'),
+        'posts/export'  => array('Rattlesnake_Posts', 'op_export'),
         'posts/create'  => array('Rattlesnake_Posts', 'op_create'),
         'posts/update'  => array('Rattlesnake_Posts', 'op_update'),
         'batches/list'  => array('Rattlesnake_Log', 'op_list'),

@@ -7,6 +7,7 @@
  *   posts/create  {title, content?, post_type?: "post", status?: "draft", slug?, date?, excerpt?,
  *                  categories?: [names], tags?: [names]}
  *   posts/update  {post_id, title?, content?, status?, slug?, date?, excerpt?}
+ *   posts/export  {post_types?, statuses?, after_id?, limit?, max_bytes?}  full wp_posts rows, read-only
  *
  * create + update are logged, so batches/undo can trash a created post or
  * restore an updated one.
@@ -49,6 +50,55 @@ class Rattlesnake_Posts {
         return array(
             'total' => (int) $q->found_posts,
             'posts' => array_map(array(__CLASS__, 'row'), $q->posts),
+        );
+    }
+
+    /**
+     * posts/export — full wp_posts rows (every column, read-only) for snapshots.
+     *   {post_types?: ["post"], statuses?: [publish, draft, future, pending, private],
+     *    after_id?: 0, limit?: 50 (max 200), max_bytes?: 3000000}
+     * Returns rows in ID order plus next_after_id / done for paging. Each row also
+     * carries permalink, post_author_login and is_elementor.
+     */
+    public static function op_export($p) {
+        global $wpdb;
+        $types = rattlesnake_str_list($p['post_types'] ?? array('post'));
+        $stats = array_values(array_intersect(rattlesnake_str_list($p['statuses'] ?? self::STATUSES), self::STATUSES));
+        $after = max(0, (int) ($p['after_id'] ?? 0));
+        $limit = max(1, min(200, (int) ($p['limit'] ?? 50)));
+        $budget = max(100000, min(8000000, (int) ($p['max_bytes'] ?? 3000000)));
+        if (!$types || !$stats) {
+            return new WP_Error('rattlesnake_bad_params', 'post_types and statuses required', array('status' => 400));
+        }
+        $sql = "SELECT * FROM {$wpdb->posts} WHERE ID > %d"
+             . ' AND post_type IN (' . implode(',', array_fill(0, count($types), '%s')) . ')'
+             . ' AND post_status IN (' . implode(',', array_fill(0, count($stats), '%s')) . ')'
+             . ' ORDER BY ID ASC LIMIT %d';
+        $rows = $wpdb->get_results($wpdb->prepare($sql, array_merge(array($after), $types, $stats, array($limit))), ARRAY_A);
+        $out = array();
+        $bytes = 0;
+        $logins = array();
+        foreach ($rows as $r) {
+            $size = strlen((string) $r['post_content']) + strlen((string) $r['post_content_filtered']) + 2000;
+            if ($out && $bytes + $size > $budget) {
+                break;
+            }
+            $bytes += $size;
+            $aid = (int) $r['post_author'];
+            if (!isset($logins[$aid])) {
+                $u = $aid ? get_userdata($aid) : null;
+                $logins[$aid] = $u ? $u->user_login : null;
+            }
+            $r['permalink'] = get_permalink((int) $r['ID']);
+            $r['post_author_login'] = $logins[$aid];
+            $r['is_elementor'] = get_post_meta((int) $r['ID'], '_elementor_edit_mode', true) === 'builder';
+            $out[] = $r;
+        }
+        $last = $out ? (int) end($out)['ID'] : $after;
+        return array(
+            'rows'          => $out,
+            'next_after_id' => $last,
+            'done'          => count($out) === count($rows) && count($rows) < $limit,
         );
     }
 
