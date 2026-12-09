@@ -131,6 +131,23 @@ class Rattlesnake_Log {
                 if (!$dry && $post->post_status !== 'trash') {
                     wp_trash_post($pid);
                 }
+            } elseif ($r['op'] === 'posts/trash') {
+                if ($post->post_status !== 'trash') {
+                    $conflicts[] = array('post_id' => $pid, 'reason' => 'not in trash any more (status ' . $post->post_status . '); left alone');
+                    continue;
+                }
+                if (!$dry) {
+                    $bf = $r['before_fields'] ? json_decode($r['before_fields'], true) : array();
+                    $prev = is_array($bf) && !empty($bf['post_status']) ? $bf['post_status'] : 'draft';
+                    $keep = function () use ($prev) { return $prev; };
+                    add_filter('wp_untrash_post_status', $keep, 99);
+                    $ok = wp_untrash_post($pid);
+                    remove_filter('wp_untrash_post_status', $keep, 99);
+                    if (!$ok) {
+                        $conflicts[] = array('post_id' => $pid, 'reason' => 'wp_untrash_post failed');
+                        continue;
+                    }
+                }
             } else {
                 if (self::content_hash($pid) !== $r['after_hash']) {
                     $conflicts[] = array('post_id' => $pid, 'reason' => 'content changed since this batch; left alone');

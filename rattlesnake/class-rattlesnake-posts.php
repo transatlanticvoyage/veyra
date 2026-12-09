@@ -8,6 +8,7 @@
  *                  categories?: [names], tags?: [names]}
  *   posts/update  {post_id, title?, content?, status?, slug?, date?, excerpt?}
  *   posts/export  {post_types?, statuses?, after_id?, limit?, max_bytes?}  full wp_posts rows, read-only
+ *   posts/trash   {post_ids, post_types?: ["post"], dry_run?: true}  move to Trash, undoable
  *
  * create + update are logged, so batches/undo can trash a created post or
  * restore an updated one.
@@ -100,6 +101,55 @@ class Rattlesnake_Posts {
             'next_after_id' => $last,
             'done'          => count($out) === count($rows) && count($rows) < $limit,
         );
+    }
+
+    /**
+     * posts/trash — move posts to the WordPress Trash (recoverable), logged so
+     * batches/undo can restore them with their previous status.
+     *   {post_ids: int[], post_types?: ["post"], dry_run?: true}
+     * DRY RUN unless "dry_run": false. Only the listed IDs, only the allowed
+     * post types (default posts only), never anything already in the trash.
+     */
+    public static function op_trash($p) {
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($p['post_ids'] ?? array())))));
+        if (!$ids) {
+            return new WP_Error('rattlesnake_bad_params', 'post_ids required', array('status' => 400));
+        }
+        if (count($ids) > 500) {
+            return new WP_Error('rattlesnake_bad_params', 'max 500 post_ids per call', array('status' => 400));
+        }
+        $types = rattlesnake_str_list($p['post_types'] ?? array('post'));
+        $dry = !(isset($p['dry_run']) && $p['dry_run'] === false);
+        $batch = $dry ? null : Rattlesnake_Log::new_batch_id();
+        $done = array();
+        $skipped = array();
+        foreach ($ids as $id) {
+            $post = get_post($id);
+            if (!$post) {
+                $skipped[] = array('post_id' => $id, 'reason' => 'not found');
+                continue;
+            }
+            if (!in_array($post->post_type, $types, true)) {
+                $skipped[] = array('post_id' => $id, 'reason' => 'post_type ' . $post->post_type . ' not allowed');
+                continue;
+            }
+            if ($post->post_status === 'trash') {
+                $skipped[] = array('post_id' => $id, 'reason' => 'already in trash');
+                continue;
+            }
+            $row = array('post_id' => $id, 'type' => $post->post_type, 'status' => $post->post_status, 'title' => rattlesnake_trunc($post->post_title, 60));
+            if (!$dry) {
+                $before = array('post_status' => $post->post_status);
+                $content = $post->post_content;
+                if (!wp_trash_post($id)) {
+                    $skipped[] = array('post_id' => $id, 'reason' => 'wp_trash_post failed');
+                    continue;
+                }
+                Rattlesnake_Log::record($batch, 'posts/trash', 'trash: ' . rattlesnake_trunc($post->post_title, 80), $id, $content, $before, 1);
+            }
+            $done[] = $row;
+        }
+        return array('dry_run' => $dry, 'batch_id' => $batch, ($dry ? 'would_trash' : 'trashed') => $done, 'skipped' => $skipped);
     }
 
     public static function op_get($p) {
